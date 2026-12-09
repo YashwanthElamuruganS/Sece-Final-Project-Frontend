@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import api from "../services/api";
 import { Title, Muted, Grid, Card, StatNumber } from "../styles";
 
 export default function Analytics() {
@@ -9,8 +10,19 @@ export default function Analytics() {
     completed: 0,
   });
 
-  // TODO: Load task statistics for the analytics cards.
-  async function loadAnalytics() {}
+  async function loadAnalytics() {
+    try {
+      const { data: response } = await api.get("/task/getAllTaskStats");
+      setData({
+        total: response.data.totalTasks,
+        pending: response.data.totalPendingTasks,
+        inProgress: response.data.totalInProgressTasks,
+        completed: response.data.totalCompletedTasks,
+      });
+    } catch (err) {
+      console.error(err.response?.data?.message || err.message);
+    }
+  }
 
   useEffect(() => {
     loadAnalytics();

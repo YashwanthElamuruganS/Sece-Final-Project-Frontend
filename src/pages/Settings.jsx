@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import api from "../services/api";
 import {
   Title,
   Muted,
@@ -14,18 +15,27 @@ export default function Settings() {
   const [user, setUser] = useState({ name: "", email: "" });
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-
-  // TODO: Load the current user's profile.
-  async function loadUser() {}
 
   useEffect(() => {
-    loadUser();
+    const storedUser = JSON.parse(
+      localStorage.getItem("pulseworks_user") || "{}",
+    );
+    setUser(storedUser);
+    setName(storedUser.name || "");
   }, []);
 
-  // TODO: Save the updated profile name.
   async function save(event) {
     event.preventDefault();
+    try {
+      const { data } = await api.patch("/user/updateProfile", { name });
+      const updatedUser = { ...user, name: data.data.name };
+      localStorage.setItem("pulseworks_user", JSON.stringify(updatedUser));
+      setUser(updatedUser);
+      setName(updatedUser.name);
+      setMessage("Profile updated successfully.");
+    } catch (err) {
+      setMessage(err.response?.data?.message || "Unable to update profile.");
+    }
   }
 
   return (
@@ -44,11 +54,10 @@ export default function Settings() {
           </Field>
           <Field>
             Email
-            <Input value={user.email} disabled />
+            <Input value={user.email || ""} disabled />
           </Field>
           <Button>Save Changes</Button>
           {message && <div>{message}</div>}
-          {error && <ErrorText>{error}</ErrorText>}
         </Form>
       </Card>
     </>

@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import api from "../services/api";
 import {
   LoginPage,
   LoginCard,
@@ -15,10 +17,25 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const navigate = useNavigate();
 
-  // TODO: Add frontend login behavior here.
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
+    setError("");
+
+    try {
+      const { data } = await api.post("/auth/login", { email, password });
+
+      if (!data.success) {
+        setError(data.message || "Login failed");
+        return;
+      }
+
+      localStorage.setItem("pulseworks_user", JSON.stringify(data.user));
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to login");
+    }
   }
 
   return (
@@ -49,7 +66,7 @@ export default function Login() {
             />
           </Field>
           {error && <ErrorText>{error}</ErrorText>}
-          <Button>Login</Button>
+          <Button type="submit">Login</Button>
         </Form>
       </LoginCard>
     </LoginPage>

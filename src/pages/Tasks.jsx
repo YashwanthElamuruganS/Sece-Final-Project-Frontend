@@ -1,5 +1,8 @@
+
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../services/api";
+
 import {
   HeaderRow,
   Title,
@@ -17,18 +20,69 @@ import {
 
 export default function Tasks() {
   const [tasks, setTasks] = useState([]);
-  const [role, setRole] = useState("member");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
   const nav = useNavigate();
 
-  // TODO: Load tasks and the current user's role.
-  async function load() {}
+  const currentUser = JSON.parse(
+    localStorage.getItem("pulseworks_user") || "null"
+  );
 
-  // TODO: Send the selected status update and refresh the task list.
-  async function status(id, nextStatus) {}
+  const role = currentUser?.role || "user";
 
-  // TODO: Delete the selected task and refresh the task list.
-  async function remove(id) {}
+  const isAdmin = role === "admin";
+
+  async function load() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const { data } = await api.get("/task/getAllTasks");
+
+      setTasks(data.data || []);
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to load tasks"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function status(id, nextStatus) {
+    try {
+      setError("");
+
+      await api.patch(`/task/updateTaskStatus/${id}`, {
+        status: nextStatus,
+      });
+
+      await load();
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to update task status"
+      );
+    }
+  }
+
+  async function remove(id) {
+    try {
+      setError("");
+
+      await api.delete("/task/deleteTask", {
+        data: {
+          taskId: id,
+        },
+      });
+
+      await load();
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Unable to delete task"
+      );
+    }
+  }
 
   useEffect(() => {
     load();
@@ -38,15 +92,22 @@ export default function Tasks() {
     <>
       <HeaderRow>
         <div>
-          <Title>{role === "admin" ? "All Tasks" : "My Tasks"}</Title>
+          <Title>{isAdmin ? "All Tasks" : "My Tasks"}</Title>
           <Muted>View and manage task progress.</Muted>
         </div>
-        {role === "admin" && (
-          <Button onClick={() => nav("/tasks/create")}>+ Create Task</Button>
+
+        {isAdmin && (
+          <Button onClick={() => nav("/tasks/create")}>
+            + Create Task
+          </Button>
         )}
       </HeaderRow>
+
       {error && <ErrorText>{error}</ErrorText>}
-      {tasks.length === 0 ? (
+
+      {loading ? (
+        <Empty>Loading tasks...</Empty>
+      ) : tasks.length === 0 ? (
         <Empty>No tasks found.</Empty>
       ) : (
         <TaskGrid>
@@ -56,14 +117,27 @@ export default function Tasks() {
                 <Badge $type={task.priority}>
                   {task.priority?.toUpperCase()}
                 </Badge>
-                <Badge>{task.status?.replace("_", " ").toUpperCase()}</Badge>
+
+                <Badge>
+                  {task.status
+                    ?.replace("-", " ")
+                    .toUpperCase()}
+                </Badge>
               </Row>
+
               <h3>{task.title}</h3>
+
               <p>{task.description}</p>
-              <Muted>Assigned to: {task.assignedTo?.name || "—"}</Muted>
-              {role === "admin" ? (
+
+              <Muted>
+                Assigned to: {task.assignedTo?.name || "—"}
+              </Muted>
+
+              {isAdmin ? (
                 <Row style={{ marginTop: 14 }}>
-                  <SecondaryButton onClick={() => remove(task._id)}>
+                  <SecondaryButton
+                    onClick={() => remove(task._id)}
+                  >
                     Delete
                   </SecondaryButton>
                 </Row>
@@ -71,11 +145,17 @@ export default function Tasks() {
                 <Row style={{ marginTop: 14 }}>
                   <Select
                     value={task.status}
-                    onChange={(event) => status(task._id, event.target.value)}
+                    onChange={(event) =>
+                      status(task._id, event.target.value)
+                    }
                   >
                     <option value="pending">Pending</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="completed">Completed</option>
+                    <option value="in-progress">
+                      In Progress
+                    </option>
+                    <option value="completed">
+                      Completed
+                    </option>
                   </Select>
                 </Row>
               )}

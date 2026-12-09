@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../services/api";
 import {
   Title,
   Muted,
@@ -24,8 +25,14 @@ export default function CreateTask() {
   });
   const [error, setError] = useState("");
 
-  // TODO: Load users who can be assigned a task.
-  async function loadUsers() {}
+  async function loadUsers() {
+    try {
+      const { data } = await api.get("/user/getAllUsers");
+      setUsers(data.data);
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to load users");
+    }
+  }
 
   useEffect(() => {
     loadUsers();
@@ -35,9 +42,20 @@ export default function CreateTask() {
     setForm({ ...form, [event.target.name]: event.target.value });
   }
 
-  // TODO: Submit the new task and navigate back to the task list.
   async function submit(event) {
     event.preventDefault();
+    setError("");
+    try {
+      await api.post("/task/createTask", {
+        taskName: form.title,
+        taskDescription: form.description,
+        priority: form.priority,
+        assignTo: form.assignedTo,
+      });
+      nav("/tasks");
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to create task");
+    }
   }
 
   return (
@@ -77,7 +95,7 @@ export default function CreateTask() {
             >
               <option value="">Select user</option>
               {users
-                .filter((user) => !user.blocked)
+                .filter((user) => user.status)
                 .map((user) => (
                   <option key={user._id} value={user._id}>
                     {user.name} ({user.email})

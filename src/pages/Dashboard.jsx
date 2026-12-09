@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../services/api";
 import {
   HeaderRow,
   Title,
@@ -19,8 +20,19 @@ export default function Dashboard() {
   });
   const nav = useNavigate();
 
-  // TODO: Load dashboard counts and the current user's role.
-  async function loadDashboard() {}
+  async function loadDashboard() {
+    try {
+      const { data: response } = await api.get("/task/getAllTaskStats");
+      setData({
+        total: response.data.totalTasks,
+        pending: response.data.totalPendingTasks,
+        inProgress: response.data.totalInProgressTasks,
+        completed: response.data.totalCompletedTasks,
+      });
+    } catch (err) {
+      console.error(err.response?.data?.message || err.message);
+    }
+  }
 
   useEffect(() => {
     loadDashboard();
